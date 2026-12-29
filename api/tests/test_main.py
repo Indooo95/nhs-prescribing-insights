@@ -32,3 +32,8 @@ def test_limit_validation():
 
 def test_flagged_count():
     assert client.get("/antibiotics/flagged").json()["count"] == 231
+
+def test_web_page_loads():
+    response = client.get("/app")
+    assert response.status_code == 200
+    assert "NHS Prescribing Insights" in response.text

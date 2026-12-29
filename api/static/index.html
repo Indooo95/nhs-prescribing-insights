@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NHS Prescribing Insights</title>
+  <style>
+    :root {
+      --nhs-blue: #005EB8;
+      --nhs-dark-blue: #003087;
+      --nhs-grey: #425563;
+      --nhs-pale: #F0F4F5;
+      --nhs-red: #DA291C;
+      --border: #D8DDE0;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      background: var(--nhs-pale);
+      color: #212B32;
+      line-height: 1.5;
+    }
+    header {
+      background: var(--nhs-blue);
+      color: white;
+      padding: 24px 32px;
+    }
+    header h1 { margin: 0 0 4px; font-size: 28px; }
+    header p { margin: 0; opacity: 0.9; }
+    main { max-width: 1100px; margin: 0 auto; padding: 24px 32px 48px; }
+    h2 { color: var(--nhs-dark-blue); font-size: 22px; margin: 32px 0 12px; }
+    .picker { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+    .picker label { font-weight: bold; }
+    select {
+      font-size: 16px; padding: 8px 10px; min-width: 320px; max-width: 100%;
+      border: 2px solid var(--nhs-grey); border-radius: 4px; background: white;
+    }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-top: 16px; }
+    .card { background: white; border-radius: 6px; padding: 16px 20px; border: 1px solid var(--border); }
+    .card .label { color: var(--nhs-grey); font-size: 14px; }
+    .card .value { color: var(--nhs-blue); font-size: 30px; font-weight: bold; }
+    .card .note { color: var(--nhs-grey); font-size: 13px; }
+    table { width: 100%; border-collapse: collapse; background: white; border: 1px solid var(--border); }
+    th, td { padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--border); font-size: 14px; }
+    th { background: #E8EDEE; color: var(--nhs-dark-blue); }
+    td.num, th.num { text-align: right; }
+    .count { font-weight: bold; color: var(--nhs-red); }
+    .caveat { color: var(--nhs-grey); font-size: 13px; margin-top: 8px; }
+    footer { color: var(--nhs-grey); font-size: 13px; border-top: 1px solid var(--border); margin-top: 40px; padding-top: 16px; }
+    .error { color: var(--nhs-red); font-weight: bold; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>NHS Prescribing Insights</h1>
+    <p>Primary care prescribing in England, October 2026</p>
+  </header>
+
+  <main>
+    <section>
+      <h2>Your Integrated Care Board</h2>
+      <div class="picker">
+        <label for="icb-select">Choose an ICB:</label>
+        <select id="icb-select"><option>Loading…</option></select>
+      </div>
+      <div class="cards" id="icb-cards"></div>
+    </section>
+
+    <section>
+      <h2>Practices higher than expected for antibiotics</h2>
+      <p>GP practices in the top 5% on <strong>both</strong> antibiotic items per 1,000 patients and per 1,000 STAR-PU (age and sex adjusted).
+         <span class="count" id="flagged-count"></span></p>
+      <table>
+        <thead>
+          <tr><th>Code</th><th>Practice</th><th class="num">Patients</th><th class="num">Per 1,000 patients</th><th class="num">Per 1,000 STAR-PU</th></tr>
+        </thead>
+        <tbody id="flagged-body"></tbody>
+      </table>
+      <p class="caveat">"Higher than expected" is a prompt for local review, not evidence of inappropriate prescribing. Care-home and special-allocation practices serve unusual populations.</p>
+    </section>
+
+    <section>
+      <h2>Top 10 medicines in England by cost</h2>
+      <table>
+        <thead>
+          <tr><th>Medicine</th><th>Therapeutic area</th><th class="num">Items</th><th class="num">Cost</th><th class="num">Cost per item</th><th class="num">Share of spend</th></tr>
+        </thead>
+        <tbody id="medicines-body"></tbody>
+      </table>
+    </section>
+
+    <footer>
+      Sources: NHSBSA English Prescribing Dataset and NHS England Patients Registered at a GP Practice, October 2026 (Open Government Licence).
+      Actual cost excludes confidential national rebates. Built by Indrani Dey with PySpark, Power BI and FastAPI.
+      <a href="/docs">API documentation</a>
+    </footer>
+  </main>
+
+  <script>
+    const pounds = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP", maximumFractionDigits: 0 });
+    const pence = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP", minimumFractionDigits: 2 });
+    const whole = new Intl.NumberFormat("en-GB");
+    const oneDp = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+    function titleCase(text) {
+      return text.toLowerCase().replace(/\b\w/g, c => c.toUpperCase()).replace(/\bNhs\b/, "NHS").replace(/\bIcb\b/, "ICB");
+    }
+
+    function card(label, value, note = "") {
+      return `<div class="card"><div class="label">${label}</div><div class="value">${value}</div><div class="note">${note}</div></div>`;
+    }
+
+    async function getJson(url) {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`${url} returned ${response.status}`);
+      return response.json();
+    }
+
+    let icbs = [];
+
+    async function showIcb(code) {
+      const icb = icbs.find(i => i.icb_code === code);
+      const rank = icbs.findIndex(i => i.icb_code === code) + 1;
+      document.getElementById("icb-cards").innerHTML =
+        card("Medicine spend", pounds.format(icb.actual_cost), `Rank ${rank} of ${icbs.length} ICBs`) +
+        card("Items prescribed", whole.format(icb.items)) +
+        card("Cost per item", pence.format(icb.cost_per_item), "England: £8.68") +
+        card("GP practices", whole.format(icb.practices));
+
+      const flagged = await getJson(`/antibiotics/flagged?icb=${encodeURIComponent(icb.icb_name)}`);
+      document.getElementById("flagged-count").textContent =
+        `${flagged.count} practice${flagged.count === 1 ? "" : "s"} in this ICB.`;
+      document.getElementById("flagged-body").innerHTML = flagged.practices.length
+        ? flagged.practices.map(p => `<tr>
+            <td>${p.practice_code}</td>
+            <td>${titleCase(p.practice_name)}</td>
+            <td class="num">${whole.format(p.list_size)}</td>
+            <td class="num">${oneDp.format(p.abx_per_1000)}</td>
+            <td class="num">${oneDp.format(p.abx_per_1000_star_pu)}</td>
+          </tr>`).join("")
+        : `<tr><td colspan="5">No practices in this ICB are in the top 5% on both measures.</td></tr>`;
+    }
+
+    async function start() {
+      try {
+        icbs = await getJson("/icbs");
+        const select = document.getElementById("icb-select");
+        const sorted = [...icbs].sort((a, b) => a.icb_name.localeCompare(b.icb_name));
+        select.innerHTML = sorted.map(i => `<option value="${i.icb_code}">${titleCase(i.icb_name)}</option>`).join("");
+        select.value = "QOP";
+        select.addEventListener("change", () => showIcb(select.value));
+        await showIcb(select.value);
+
+        const medicines = await getJson("/medicines/top?limit=10");
+        document.getElementById("medicines-body").innerHTML = medicines.map(m => `<tr>
+            <td>${m.chemical_name}</td>
+            <td>${m.bnf_chapter}</td>
+            <td class="num">${whole.format(m.items)}</td>
+            <td class="num">${pounds.format(m.actual_cost)}</td>
+            <td class="num">${pence.format(m.cost_per_item)}</td>
+            <td class="num">${m.share_pct.toFixed(2)}%</td>
+          </tr>`).join("");
+      } catch (err) {
+        document.getElementById("icb-cards").innerHTML = `<p class="error">Could not load data: ${err.message}</p>`;
+      }
+    }
+
+    start();
+  </script>
+</body>
+</html>

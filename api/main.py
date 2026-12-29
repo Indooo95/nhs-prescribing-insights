@@ -1,6 +1,7 @@
 from pathlib import Path
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query
+from fastapi.responses import FileResponse
 
 DATA = Path(__file__).parent / "data"
 
@@ -41,8 +42,12 @@ def top_medicines(limit: int = Query(10, ge=1, le=100)):
 def flagged_practices(icb: str | None = None):
     flagged = practices[practices["high_per_patient"] & practices["high_star_pu"]]
     if icb:
-        flagged = flagged[flagged["icb_name"].str.contains(icb, case=False)]
+        flagged = flagged[flagged["icb_name"].str.contains(icb, case=False, regex=False)]
     flagged = flagged.sort_values("abx_per_1000_star_pu", ascending=False)
     columns = ["practice_code", "practice_name", "icb_name", "list_size",
                "abx_per_1000", "abx_per_1000_star_pu"]
     return {"count": len(flagged), "practices": flagged[columns].to_dict(orient="records")}
+
+@app.get("/app")
+def web_page():
+    return FileResponse(Path(__file__).parent / "static" / "index.html")
