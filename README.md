@@ -1,5 +1,7 @@
 # NHS Prescribing Insights
 
+![API tests](https://github.com/Indooo95/nhs-prescribing-insights/actions/workflows/tests.yml/badge.svg)
+
 **An end-to-end analysis of 18.4 million NHS prescriptions in England, built with PySpark on Databricks and Power BI.**
 
 One month of primary care prescribing (October 2026) is taken through a Bronze → Silver → Gold data pipeline, validated at every layer and joined to official GP list sizes. A three-page Power BI dashboard then answers three questions:
@@ -85,12 +87,38 @@ The dashboard connects to Databricks through a serverless SQL warehouse using a 
 
 ---
 
+## API
+
+A FastAPI service serves the Gold tables (exported as CSV, so no Databricks credentials are needed):
+
+| Endpoint | Returns |
+| --- | --- |
+| `GET /icbs` | All 36 ICBs, biggest medicine spend first |
+| `GET /icbs/{icb_code}` | One ICB, e.g. `/icbs/QOP` (404 if not found) |
+| `GET /medicines/top?limit=10` | Top medicines by cost, with share of national spend |
+| `GET /antibiotics/flagged?icb=manchester` | Practices higher than expected on both antibiotic measures, optionally filtered by ICB |
+
+Interactive documentation is generated automatically at `/docs`. Six pytest tests check the headline findings (36 ICBs, tirzepatide 9.42%, 231 flagged practices, 404 and 422 responses) and run on every push through GitHub Actions.
+
+```
+cd api
+python -m venv .venv
+.venv\Scripts\activate        # Windows; use source .venv/bin/activate on macOS/Linux
+pip install -r requirements.txt
+uvicorn main:app --reload     # then open http://127.0.0.1:8000/docs
+pytest -v
+```
+
+---
+
 ## Tech stack
 
 - **Databricks Free Edition:** serverless compute, Unity Catalog (catalog → schema → volume/table), Delta tables
 - **PySpark:** `select`, `cast`, `when/otherwise`, `groupBy/agg`, `join`, `percentile_approx`, `approxQuantile`
 - **Python:** `requests` (CKAN API, streaming downloads), `zipfile`
 - **Power BI:** Databricks connector, DAX measures and calculated columns (`CALCULATE`, `DIVIDE`, `ALL`, `MEDIAN`, `SWITCH`), Top N filters
+- **FastAPI and pandas:** path and query parameters, input validation, 404 handling
+- **pytest and GitHub Actions:** automated tests on every push
 
 ---
 
@@ -105,6 +133,12 @@ nhs-prescribing-insights/
 │   ├── 03_silver_clean.ipynb     Profile, clean, type and validate
 │   └── 04_gold.ipynb             Summary tables, list sizes and STAR-PU
 ├── powerbi/      nhs_prescribing_dashboard.pbix
+├── api/
+│   ├── main.py             FastAPI endpoints
+│   ├── data/               Gold tables exported as CSV
+│   ├── tests/test_main.py  pytest checks
+│   └── requirements.txt
+├── .github/workflows/tests.yml   Runs the tests on every push
 └── README.md
 ```
 
