@@ -19,7 +19,7 @@ One month of primary care prescribing (October 2026) is taken through a Bronze �
 | 💷 **Total spend** | £954.5m on medicines in one month, across 110 million items (average £8.68 per item). |
 | 💉 **GLP-1 drugs** | Tirzepatide alone accounted for **9.42%** of all medicine spend (£89.9m), more than the entire medicine budget of the largest ICB. With semaglutide, GLP-1 drugs took **11.18%**. |
 | ⚖️ **Two ways to cost the NHS** | Some medicines are expensive per item (tirzepatide, £234), others are cheap but prescribed in huge numbers (ramipril, £6; levothyroxine, £4). |
-| 🏥 **Size is not cost** | The ICBs with the biggest bills are not the most expensive per item. Cost per item ranged from £8.15 (Norfolk and Suffolk) to £10.56 (Birmingham and Solihull). |
+| 🏥 **Size is not cost** | The ICB with the biggest bill, North East and North Cumbria (£57.9m), has the **lowest** cost per item (£7.24). Birmingham and Solihull has the highest (£10.56), about 46% more per item. |
 | 💊 **Antibiotics** | After adjusting for list size and patients' age and sex, **231 of 6,081 GP practices** are in the top 5% on both measures. Many are care-home or special-allocation services with unusual populations. |
 
 > **Wording matters:** practices are described as *higher than expected*, not *over-prescribing*. The list is a prompt for local review, not evidence of inappropriate prescribing.
