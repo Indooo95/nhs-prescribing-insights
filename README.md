@@ -10,6 +10,8 @@ One month of primary care prescribing (October 2026) is taken through a Bronze â
 2. Which medicines cost the NHS the most, and why?
 3. Which GP practices prescribe more antibiotics than expected?
 
+**ðŸ”— Live web app: [nhs-prescribing-insights.onrender.com/app](https://nhs-prescribing-insights.onrender.com/app)** (free hosting: the first visit after a quiet spell can take up to a minute to wake up)
+
 ![National overview](images/01_national_overview.png)
 
 ---
