@@ -109,6 +109,16 @@ uvicorn main:app --reload     # then open http://127.0.0.1:8000/docs
 pytest -v
 ```
 
+Or run it in Docker, with nothing installed but Docker:
+
+```
+cd api
+docker build -t nhs-prescribing-api .
+docker run --rm -p 8000:8000 nhs-prescribing-api   # then open http://127.0.0.1:8000/app
+```
+
+A web page at `/app` uses the API to show any ICB's spend, cost per item and flagged practices.
+
 ---
 
 ## Tech stack
@@ -119,6 +129,7 @@ pytest -v
 - **Power BI:** Databricks connector, DAX measures and calculated columns (`CALCULATE`, `DIVIDE`, `ALL`, `MEDIAN`, `SWITCH`), Top N filters
 - **FastAPI and pandas:** path and query parameters, input validation, 404 handling
 - **pytest and GitHub Actions:** automated tests on every push
+- **Docker:** the API and web page packaged as a container
 
 ---
 
